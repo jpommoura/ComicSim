@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useShortcut } from '../shortcuts.js'
 import { KINDS, KIND_LABEL, matchesTerms, newComic, searchTerms, SORTS, SORT_LABEL, sortComics, useLocalStorage } from '../utils.js'
 import ComicCard from './ComicCard.jsx'
@@ -42,8 +42,20 @@ export default function ComicList({ comics, universes, entitiesById, onCreate, o
     e.preventDefault()
     if (!newTitle.trim()) return
     onCreate(newComic({ title: newTitle.trim(), kind: newKind, universeId: fixedUniverseId || newUniverse }))
+    closeForm()
+  }
+
+  const closeForm = () => {
     setNewTitle(''); setNewKind('series'); setNewUniverse(''); setShowForm(false)
   }
+
+  // Esc fecha a janela de nova obra
+  useEffect(() => {
+    if (!showForm) return
+    const onKey = (e) => e.key === 'Escape' && closeForm()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showForm])
 
   return (
     <section>
@@ -52,31 +64,49 @@ export default function ComicList({ comics, universes, entitiesById, onCreate, o
           <h1>{title}</h1>
           <p className="muted">{subtitle ?? `${base.length} obra(s)`}</p>
         </div>
-        <button className="btn primary" onClick={() => setShowForm((s) => !s)}>{showForm ? 'Cancelar' : '+ Nova série'}</button>
+        <button className="btn primary" onClick={() => setShowForm(true)}>+ Nova série</button>
       </div>
 
       {showForm && (
-        <form className="card form-grid" onSubmit={submit}>
-          <div>
-            <span className="label">Classificação</span>
-            <div className="kind-switch" role="group">
+        <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
+          <form className="card create-modal" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="create-title">
+            <div className="create-head">
+              <div>
+                <h2 id="create-title">Nova obra</h2>
+                <p className="muted small">Escolha a classificação e dê um título. As edições você adiciona depois.</p>
+              </div>
+              <button type="button" className="icon" onClick={closeForm} aria-label="Fechar">✕</button>
+            </div>
+
+            <div className="create-kind" role="radiogroup" aria-label="Classificação">
               {KINDS.map((k) => (
-                <button key={k} type="button" className={newKind === k ? 'active' : ''} onClick={() => setNewKind(k)}>{KIND_LABEL[k]}</button>
+                <button key={k} type="button" role="radio" aria-checked={newKind === k} className={newKind === k ? 'active' : ''} onClick={() => setNewKind(k)}>
+                  <span className={`create-kind-icon ${k}`} aria-hidden />
+                  {KIND_LABEL[k]}
+                </button>
               ))}
             </div>
-          </div>
-          <label>Título<input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Ex.: Action Comics, Crise nas Infinitas Terras…" autoFocus /></label>
-          {!fixedUniverseId && (
+
             <label>
-              Universo
-              <select value={newUniverse} onChange={(e) => setNewUniverse(e.target.value)}>
-                <option value="">Nenhum</option>
-                {universes.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
+              Título
+              <input className="create-title-input" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Ex.: Action Comics, Crise nas Infinitas Terras…" autoFocus />
             </label>
-          )}
-          <div className="form-actions"><button className="btn primary" disabled={!newTitle.trim()}>Criar</button></div>
-        </form>
+            {!fixedUniverseId && (
+              <label>
+                Universo
+                <select value={newUniverse} onChange={(e) => setNewUniverse(e.target.value)}>
+                  <option value="">Nenhum</option>
+                  {universes.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              </label>
+            )}
+
+            <div className="create-foot">
+              <button type="button" className="btn" onClick={closeForm}>Cancelar</button>
+              <button className="btn primary" type="submit" disabled={!newTitle.trim()}>Criar</button>
+            </div>
+          </form>
+        </div>
       )}
 
       {base.length > 0 && (
